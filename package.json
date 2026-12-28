@@ -1,0 +1,40 @@
+{
+  "name": "vantora",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VANTORA — independent crypto news, markets and analysis.",
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:e2e": "node scripts/verify/e2e.mjs",
+    "seed:sql": "tsx scripts/generate-seed-sql.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.3.2",
+    "@fontsource-variable/manrope": "5.3.2",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.121.0",
+    "clsx": "2.1.1",
+    "lucide-react": "0.545.0",
+    "next": "15.5.31",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "sanitize-html": "2.19.0",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@types/node": "22.18.0",
+    "@types/react": "19.1.12",
+    "@types/react-dom": "19.1.9",
+    "@types/sanitize-html": "2.16.0",
+    "eslint": "9.35.0",
+    "eslint-config-next": "15.5.31",
+    "playwright-core": "1.55.0",
+    "tsx": "4.20.5",
+    "typescript": "5.9.2"
+  }
+}
