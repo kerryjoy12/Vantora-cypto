@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { formatDate, readingTimeLabel } from "@/lib/content";
 import type { Post } from "@/lib/types";
 
-const AUTO_MS = 7_000;
+const AUTO_MS = 5_000;
 
 export function FeaturedSlider({ posts }: { posts: Post[] }) {
   const [index, setIndex] = useState(0);

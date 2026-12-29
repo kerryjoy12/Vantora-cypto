@@ -104,6 +104,8 @@ export async function syncSource(sourceId: string): Promise<SyncResult> {
 
   try {
     const categories: Category[] = await getCategories();
+    const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
+    const categoryCounts = new Map<string, number>();
     const authors: Author[] = await getAuthors();
     const defaultAuthor = authors[0];
     if (!defaultAuthor) throw new Error("No author exists. Create an author first.");
@@ -124,7 +126,10 @@ export async function syncSource(sourceId: string): Promise<SyncResult> {
       }
 
       try {
-        const { categoryId } = matchCategory(entry.labels, categories);
+        const { categoryId, matchedBy, matchedLabel } = matchCategory(entry.labels, categories, {
+          title: entry.title,
+          body: plainText(entry.content),
+        });
         if (!categoryId) {
           failed++;
           log.push(`No category for "${entry.title}"`);
@@ -140,6 +145,14 @@ export async function syncSource(sourceId: string): Promise<SyncResult> {
           });
           continue;
         }
+        const categoryName = categoryNames.get(categoryId) ?? "Unknown";
+        categoryCounts.set(categoryName, (categoryCounts.get(categoryName) ?? 0) + 1);
+        if (matchedBy === "fallback") {
+          log.push(`Category mismatch: "${entry.title}" had no matching label or keyword; sorted to ${categoryName}.`);
+        } else if (matchedBy === "keyword" && matchedLabel) {
+          log.push(`Sorted "${entry.title}" to ${categoryName} by label "${matchedLabel}".`);
+        }
+
         const slug = slugify(entry.title);
         let finalSlug = slug;
         let counter = 2;
@@ -242,6 +255,12 @@ export async function syncSource(sourceId: string): Promise<SyncResult> {
       checkpoint,
     });
 
+    if (categoryCounts.size > 0) {
+      const summary = Array.from(categoryCounts.entries())
+        .map(([name, count]) => `${name}=${count}`)
+        .join(", ");
+      log.push(`Categories: ${summary}`);
+    }
     log.push(`Done: detected=${detected} imported=${imported} duplicates=${duplicates} failed=${failed}`);
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);

@@ -111,18 +111,18 @@ export async function importBloggerPosts(
 
     try {
       // category match
-      const { categoryId } = matchCategory(post.labels, categories);
+      const { categoryId, matchedBy } = matchCategory(post.labels, categories, {
+        title: post.title,
+        body: plainText(post.content),
+      });
       if (!categoryId) {
         unmatchedCategories++;
         items.push({ bloggerId: bid, title: post.title, status: "failed", error: "No category available" });
         continue;
       }
+      // No matching label or keyword: sorted to the default category.
+      if (matchedBy === "fallback") unmatchedCategories++;
       const cat = categories.find((c) => c.id === categoryId);
-      // Determine if matched loosely (no direct/keyword) -> track unmatched
-      const directOrKeyword = post.labels.some((l) => l.toLowerCase() === cat?.slug || l.toLowerCase() === cat?.name.toLowerCase());
-      // heuristic: if no label contains category keyword, count as unmatched-ish
-      const matchedByKeyword = KEYWORD_HIT(post.labels, cat?.slug ?? "");
-      if (!matchedByKeyword && !directOrKeyword) unmatchedCategories++;
 
       // slug
       let slug = post.filename ? post.filename.split("/").pop()?.replace(/\.html?$/i, "") || slugify(post.title) : slugify(post.title);
@@ -238,15 +238,3 @@ export async function importBloggerPosts(
   return summary;
 }
 
-function KEYWORD_HIT(labels: string[], slug: string): boolean {
-  // reuse match logic minimally: check if any label keyword maps to slug
-  const map: Record<string, string[]> = {
-    regulation: ["regulation", "policy", "law", "tax", "legal", "fed", "rates", "compliance"],
-    defi: ["defi", "stablecoin", "staking", "lending", "rwa", "liquidity", "yield"],
-    markets: ["market", "price", "trading", "investing", "nasdaq", "etf", "futures", "chart", "forecast"],
-    learn: ["learn", "guide", "beginner", "basics", "safety", "wallet", "security"],
-    news: ["news"],
-  };
-  const kws = map[slug] ?? [];
-  return labels.some((l) => kws.some((k) => l.toLowerCase().includes(k)));
-}

@@ -6,6 +6,7 @@ import { parseBloggerXml, isBloggerXml } from "@/lib/blogger/parse";
 import { savePreview, clearPreview } from "@/lib/blogger/storage";
 import { getCategories } from "@/lib/data/public";
 import { matchCategory, extractCoinTags } from "@/lib/blogger/match";
+import { plainText } from "@/lib/content";
 import { importBloggerPosts } from "@/lib/blogger/import";
 
 export async function uploadBloggerXmlAction(formData: FormData): Promise<void> {
@@ -26,7 +27,10 @@ export async function uploadBloggerXmlAction(formData: FormData): Promise<void> 
   const categories = await getCategories();
 
   const previewPosts = posts.map((p) => {
-    const { categoryId, unmatchedLabels } = matchCategory(p.labels, categories);
+    const { categoryId, unmatchedLabels } = matchCategory(p.labels, categories, {
+      title: p.title,
+      body: plainText(p.content),
+    });
     const cat = categories.find((c) => c.id === categoryId);
     return {
       bloggerId: p.bloggerId,
