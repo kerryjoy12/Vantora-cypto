@@ -156,9 +156,7 @@ export async function importBloggerPosts(
       const publishedAt = post.status === "published" ? (post.published || post.created || new Date().toISOString()) : null;
       const status = post.status === "draft" ? "draft" : "published";
 
-      // append source link
-      const sourceLink = post.bloggerUrl ? `<p><a href="${post.bloggerUrl}">Originally published on Blogger</a></p>` : "";
-      const finalBody = (bodyHtml + sourceLink).trim();
+      const finalBody = bodyHtml.trim();
 
       const record: Record<string, unknown> = {
         title: post.title,
