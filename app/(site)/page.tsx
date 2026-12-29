@@ -6,7 +6,7 @@ import { MarketPulse } from "@/components/site/MarketPulse";
 import { NewsletterBand } from "@/components/site/NewsletterBand";
 import { ArticleCard, LatestRow, SectionHead } from "@/components/site/StoryBits";
 import { VideoRail } from "@/components/site/VideoRail";
-import { getCategories, getFeaturedPosts, getRecentPostViewCounts, getVideos, listPublishedPosts } from "@/lib/data/public";
+import { getCategories, getRecentPostViewCounts, getVideos, listPublishedPosts } from "@/lib/data/public";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, siteUrl } from "@/lib/constants";
 import type { Post } from "@/lib/types";
 
@@ -31,20 +31,22 @@ export const metadata: Metadata = {
 };
 
 const SECTION_SLUGS = ["news", "markets", "regulation", "defi"] as const;
+const SLIDER_LIMIT = 6;
 
 export default async function HomePage() {
-  const [featured, allPosts, categories, videos] = await Promise.all([
-    getFeaturedPosts(5),
+  const [allPosts, categories, videos] = await Promise.all([
     listPublishedPosts({ limit: 500 }),
     getCategories(),
     getVideos(),
   ]);
 
-  const featuredIds = new Set(featured.map((post) => post.id));
+  const newsLatest = allPosts.filter((post) => post.category?.slug === "news").slice(0, SLIDER_LIMIT);
+  const sliderPosts = newsLatest.length > 0 ? newsLatest : allPosts.slice(0, SLIDER_LIMIT);
+  const sliderIds = new Set(sliderPosts.map((post) => post.id));
   const viewCounts = await getRecentPostViewCounts(3);
-  const latest = allPosts.filter((post) => !featuredIds.has(post.id)).slice(0, 9);
+  const latest = allPosts.filter((post) => !sliderIds.has(post.id)).slice(0, 9);
   const topStories = allPosts
-    .filter((post) => !featuredIds.has(post.id))
+    .filter((post) => !sliderIds.has(post.id))
     .sort((a, b) => {
       const views = (viewCounts.get(b.id) ?? 0) - (viewCounts.get(a.id) ?? 0);
       if (views !== 0) return views;
@@ -88,7 +90,7 @@ export default async function HomePage() {
 
           {/* Centre column: Featured slider + Top stories */}
           <section className="home-col home-col-centre" aria-label="Top stories">
-            <FeaturedSlider posts={featured} />
+            <FeaturedSlider posts={sliderPosts} />
 
             <div className="top-stories">
               <div className="column-head">

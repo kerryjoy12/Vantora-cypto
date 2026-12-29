@@ -33,8 +33,8 @@ export function FeaturedSlider({ posts }: { posts: Post[] }) {
     return (
       <div className="slider slider-empty">
         <div className="empty-state">
-          <h3>No featured stories yet</h3>
-          <p>Publish a post and mark it as featured in the newsroom to show it here.</p>
+          <h3>No news stories yet</h3>
+          <p>The latest published News stories appear here automatically.</p>
         </div>
       </div>
     );
@@ -46,7 +46,7 @@ export function FeaturedSlider({ posts }: { posts: Post[] }) {
       className="slider"
       role="region"
       aria-roledescription="carousel"
-      aria-label="Featured stories"
+      aria-label="Latest news stories"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}

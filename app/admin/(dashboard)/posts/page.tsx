@@ -208,7 +208,7 @@ export default async function AdminPostsPage({
 
       {user.role === "admin" ? (
         <p style={{ color: "var(--muted-2)", fontSize: 12, marginTop: 14, lineHeight: 1.6 }}>
-          Scheduled posts go live automatically when their time arrives. The homepage slider shows up to four featured stories, newest first.
+          Scheduled posts go live automatically when their time arrives. The homepage slider automatically shows the latest six News stories, newest first.
         </p>
       ) : (
         <p style={{ color: "var(--muted-2)", fontSize: 12, marginTop: 14, lineHeight: 1.6 }}>
