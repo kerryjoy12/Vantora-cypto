@@ -41,8 +41,7 @@ export default async function BloggerPage({
   if (user.role !== "admin") redirect("/admin");
 
   const query = await searchParams;
-  const sources = await listBloggerSources();
-  const runs = await listSyncRuns();
+  const [sources, runs] = await Promise.all([listBloggerSources(), listSyncRuns()]);
 
   const totals = sources.reduce(
     (acc, s) => ({

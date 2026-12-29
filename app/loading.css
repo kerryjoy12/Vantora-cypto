@@ -1,0 +1,119 @@
+/* Instant navigation feedback: skeletons and a thin top loading bar. */
+
+@keyframes vantora-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes vantora-loading-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.045) 0%,
+    rgba(255, 255, 255, 0.1) 50%,
+    rgba(255, 255, 255, 0.045) 100%
+  );
+  background-size: 200% 100%;
+  animation: vantora-shimmer 1.2s linear infinite;
+  border-radius: 8px;
+}
+
+.loading-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  height: 2px;
+  width: 25%;
+  background: linear-gradient(90deg, transparent, var(--accent, #8b5cf6), transparent);
+  animation: vantora-loading-bar 1s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.page-loading {
+  padding-top: 28px;
+  padding-bottom: 60px;
+}
+
+.loading-hero {
+  height: 170px;
+  margin-bottom: 24px;
+}
+
+.loading-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 20px;
+}
+
+.loading-card {
+  display: grid;
+  gap: 10px;
+}
+
+.loading-thumb {
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+}
+
+.loading-line {
+  height: 14px;
+}
+
+.loading-line.short {
+  width: 60%;
+}
+
+.admin-loading {
+  display: grid;
+  gap: 18px;
+}
+
+.admin-loading-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.admin-loading-head .loading-line {
+  width: 220px;
+  height: 24px;
+}
+
+.loading-pill {
+  width: 120px;
+  height: 34px;
+  border-radius: 999px;
+}
+
+.admin-loading-rows {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.09));
+  border-radius: 12px;
+}
+
+.loading-row {
+  height: 42px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .loading-bar {
+    animation: none;
+  }
+}

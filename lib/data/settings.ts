@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { assertBackendReady, isSupabaseConfigured } from "@/lib/backend";
 import { db } from "@/lib/data/core";
 import { readLocalStore, writeLocalStore } from "@/lib/local/store";
@@ -7,7 +8,7 @@ export interface SiteSettings {
   ga_measurement_id: string | null;
 }
 
-export async function getSiteSettings(): Promise<SiteSettings> {
+async function getSiteSettingsImpl(): Promise<SiteSettings> {
   assertBackendReady();
   if (isSupabaseConfigured()) {
     const { data, error } = await db()
@@ -24,6 +25,8 @@ export async function getSiteSettings(): Promise<SiteSettings> {
   const store = await readLocalStore();
   return { ga_measurement_id: store.siteSettings?.ga_measurement_id ?? null };
 }
+
+export const getSiteSettings = cache(getSiteSettingsImpl);
 
 export async function saveSiteSettings(ga_measurement_id: string | null): Promise<void> {
   assertBackendReady();

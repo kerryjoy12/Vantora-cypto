@@ -23,13 +23,16 @@ export default async function AdminOverviewPage() {
   const user = await getApprovedUser();
   if (!user) redirect("/admin/login");
 
-  const posts = await listAdminPosts(user);
+  const isAdmin = user.role === "admin";
+  const [posts, subscribers, videos] = await Promise.all([
+    listAdminPosts(user),
+    isAdmin ? listSubscribers(user) : Promise.resolve([]),
+    isAdmin ? getVideos() : Promise.resolve([]),
+  ]);
   const published = posts.filter((post) => post.status === "published");
   const scheduled = posts.filter((post) => post.status === "scheduled");
   const drafts = posts.filter((post) => post.status === "draft");
   const recent = posts.slice(0, 8);
-  const subscribers = user.role === "admin" ? await listSubscribers(user) : [];
-  const videos = user.role === "admin" ? await getVideos() : [];
 
   function dateFor(post: Post): string {
     if (post.status === "published") return formatDate(post.published_at);

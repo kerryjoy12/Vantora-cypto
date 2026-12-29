@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { isSupabaseConfigured, assertBackendReady } from "@/lib/backend";
 import { plainText } from "@/lib/content";
 import { newId, readLocalStore, writeLocalStore } from "@/lib/local/store";
@@ -26,7 +27,7 @@ function nowIso() {
   return new Date().toISOString();
 }
 
-export async function listPublishedPosts(opts: PostQuery = {}): Promise<Post[]> {
+async function listPublishedPostsImpl(opts: PostQuery = {}): Promise<Post[]> {
   assertBackendReady();
   const { limit = 20, offset = 0, categoryId, authorId, excludeIds = [] } = opts;
   await autoPublishScheduled();
@@ -73,7 +74,7 @@ export async function listPublishedPosts(opts: PostQuery = {}): Promise<Post[]> 
   return posts;
 }
 
-export async function getFeaturedPosts(limit = 4): Promise<Post[]> {
+async function getFeaturedPostsImpl(limit = 4): Promise<Post[]> {
   assertBackendReady();
   if (isSupabaseConfigured()) {
     await autoPublishScheduled();
@@ -101,7 +102,7 @@ export async function getFeaturedPosts(limit = 4): Promise<Post[]> {
     .map((post) => attachLocalPost(post, store));
 }
 
-export async function getPostBySlug(slug: string): Promise<Post | null> {
+async function getPostBySlugImpl(slug: string): Promise<Post | null> {
   assertBackendReady();
   await autoPublishScheduled();
   const now = nowIso();
@@ -139,7 +140,7 @@ export async function getRelatedPosts(post: Post, limit = 3): Promise<Post[]> {
   return [...sameCategory, ...fill].slice(0, limit);
 }
 
-export async function searchPosts(rawQuery: string, limit = 24): Promise<Post[]> {
+async function searchPostsImpl(rawQuery: string, limit = 24): Promise<Post[]> {
   assertBackendReady();
   const q = rawQuery.trim().slice(0, 100);
   if (!q) return [];
@@ -203,7 +204,7 @@ export async function searchPosts(rawQuery: string, limit = 24): Promise<Post[]>
 // ---------------------------------------------------------------------------
 // Categories, authors and videos (public reads)
 // ---------------------------------------------------------------------------
-export async function getCategories(): Promise<Category[]> {
+async function getCategoriesImpl(): Promise<Category[]> {
   assertBackendReady();
   if (isSupabaseConfigured()) {
     const { data, error } = await db().from("categories").select("id,name,slug,description,created_at").order("name");
@@ -214,7 +215,7 @@ export async function getCategories(): Promise<Category[]> {
   return [...store.categories].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export async function getCategoryBySlug(slug: string): Promise<Category | null> {
+async function getCategoryBySlugImpl(slug: string): Promise<Category | null> {
   assertBackendReady();
   if (isSupabaseConfigured()) {
     const { data, error } = await db()
@@ -229,7 +230,7 @@ export async function getCategoryBySlug(slug: string): Promise<Category | null> 
   return store.categories.find((category) => category.slug === slug) ?? null;
 }
 
-export async function getAuthors(): Promise<Author[]> {
+async function getAuthorsImpl(): Promise<Author[]> {
   assertBackendReady();
   if (isSupabaseConfigured()) {
     const { data, error } = await db()
@@ -243,7 +244,7 @@ export async function getAuthors(): Promise<Author[]> {
   return [...store.authors].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export async function getAuthorBySlug(slug: string): Promise<Author | null> {
+async function getAuthorBySlugImpl(slug: string): Promise<Author | null> {
   assertBackendReady();
   if (isSupabaseConfigured()) {
     const { data, error } = await db()
@@ -258,7 +259,7 @@ export async function getAuthorBySlug(slug: string): Promise<Author | null> {
   return store.authors.find((author) => author.slug === slug) ?? null;
 }
 
-export async function getVideos(): Promise<Video[]> {
+async function getVideosImpl(): Promise<Video[]> {
   assertBackendReady();
   if (isSupabaseConfigured()) {
     const { data, error } = await db()
@@ -306,7 +307,7 @@ export async function recordPostView(postId: string): Promise<void> {
   }
 }
 
-export async function getRecentPostViewCounts(days = 3): Promise<Map<string, number>> {
+async function getRecentPostViewCountsImpl(days = 3): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
   try {
     assertBackendReady();
@@ -339,3 +340,15 @@ export async function getRecentPostViewCounts(days = 3): Promise<Map<string, num
   }
   return counts;
 }
+
+// Deduplicate reads within one request (for example metadata and page).
+export const listPublishedPosts = cache(listPublishedPostsImpl);
+export const getFeaturedPosts = cache(getFeaturedPostsImpl);
+export const getPostBySlug = cache(getPostBySlugImpl);
+export const searchPosts = cache(searchPostsImpl);
+export const getCategories = cache(getCategoriesImpl);
+export const getCategoryBySlug = cache(getCategoryBySlugImpl);
+export const getAuthors = cache(getAuthorsImpl);
+export const getAuthorBySlug = cache(getAuthorBySlugImpl);
+export const getVideos = cache(getVideosImpl);
+export const getRecentPostViewCounts = cache(getRecentPostViewCountsImpl);

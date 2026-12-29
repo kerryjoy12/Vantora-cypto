@@ -34,16 +34,16 @@ const SECTION_SLUGS = ["news", "markets", "regulation", "defi"] as const;
 const SLIDER_LIMIT = 6;
 
 export default async function HomePage() {
-  const [allPosts, categories, videos] = await Promise.all([
+  const [allPosts, categories, videos, viewCounts] = await Promise.all([
     listPublishedPosts({ limit: 500 }),
     getCategories(),
     getVideos(),
+    getRecentPostViewCounts(3),
   ]);
 
   const newsLatest = allPosts.filter((post) => post.category?.slug === "news").slice(0, SLIDER_LIMIT);
   const sliderPosts = newsLatest.length > 0 ? newsLatest : allPosts.slice(0, SLIDER_LIMIT);
   const sliderIds = new Set(sliderPosts.map((post) => post.id));
-  const viewCounts = await getRecentPostViewCounts(3);
   const latest = allPosts.filter((post) => !sliderIds.has(post.id)).slice(0, 9);
   const topStories = allPosts
     .filter((post) => !sliderIds.has(post.id))

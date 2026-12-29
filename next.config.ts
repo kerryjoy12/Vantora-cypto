@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    // Keep visited dynamic pages in the client router cache so back and forward
+    // clicks are instant. Fresh data still loads on a normal navigation.
+    staleTimes: { dynamic: 30, static: 180 },
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { assertBackendReady, isSupabaseConfigured } from "@/lib/backend";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readLocalStore, writeLocalStore } from "@/lib/local/store";
@@ -51,7 +52,7 @@ export function attachLocalPost(post: PostRecord, store: { categories: Category[
 }
 
 /** Move scheduled posts whose time has arrived into the published state. */
-export async function autoPublishScheduled(): Promise<void> {
+async function autoPublishScheduledImpl(): Promise<void> {
   assertBackendReady();
   const now = new Date().toISOString();
 
@@ -91,6 +92,9 @@ export async function autoPublishScheduled(): Promise<void> {
   }
   if (changed) await writeLocalStore(store);
 }
+
+/** Run at most once per request, so pages do not repeat the same database work. */
+export const autoPublishScheduled = cache(autoPublishScheduledImpl);
 
 export function sortByPublishedDesc<T extends { published_at: string | null; created_at?: string; id?: string }>(posts: T[]): T[] {
   return [...posts].sort((a, b) => {

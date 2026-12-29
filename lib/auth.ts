@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { assertBackendReady, isSupabaseConfigured } from "@/lib/backend";
 import { db } from "@/lib/data/core";
@@ -27,7 +28,7 @@ async function getProfile(userId: string): Promise<Profile | null> {
  * Returns the signed-in user and approval state, or null.
  * Never trusts a role stored in a cookie or in user metadata.
  */
-export async function getSessionUser(): Promise<SessionUser | null> {
+async function getSessionUserImpl(): Promise<SessionUser | null> {
   assertBackendReady();
 
   if (isSupabaseConfigured()) {
@@ -66,6 +67,9 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   void _salt;
   return { ...profile, backend: "local" };
 }
+
+/** Cache per request so the layout and page do not check the session twice. */
+export const getSessionUser = cache(getSessionUserImpl);
 
 export async function getApprovedUser(): Promise<SessionUser | null> {
   const user = await getSessionUser();
