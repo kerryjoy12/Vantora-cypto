@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Clapperboard,
+  Database,
   ExternalLink,
   FileText,
   FolderOpen,
@@ -37,6 +38,7 @@ const ITEMS: NavItem[] = [
   { label: "Subscribers", href: "/admin/subscribers", icon: <Mail size={16} />, adminOnly: true },
   { label: "Team & access", href: "/admin/users", icon: <ShieldCheck size={16} />, adminOnly: true },
   { label: "Settings", href: "/admin/settings", icon: <SettingsIcon size={16} />, adminOnly: true },
+  { label: "Migration", href: "/admin/migration", icon: <Database size={16} />, adminOnly: true, match: (path) => path.startsWith("/admin/migration") },
 ];
 
 function initials(name: string): string {
