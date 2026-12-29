@@ -8,7 +8,7 @@ export async function register() {
   const INTERVAL_MS = 5 * 60 * 1000;
   async function run() {
     try {
-      const { syncAllSources } = await import(/* webpackIgnore: true */ "./lib/blogger/sync");
+      const { syncAllSources } = await import("@/lib/blogger/sync");
       await syncAllSources();
     } catch (e) {
       console.error("[blogger-sync]", e instanceof Error ? e.message : e);

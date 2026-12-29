@@ -35,7 +35,7 @@ const SECTION_SLUGS = ["news", "markets", "regulation", "defi"] as const;
 export default async function HomePage() {
   const [featured, allPosts, categories, videos] = await Promise.all([
     getFeaturedPosts(5),
-    listPublishedPosts({ limit: 100 }),
+    listPublishedPosts({ limit: 500 }),
     getCategories(),
     getVideos(),
   ]);
@@ -51,13 +51,13 @@ export default async function HomePage() {
       return (b.published_at ?? "").localeCompare(a.published_at ?? "");
     })
     .slice(0, 5);
-  const learnGuides = allPosts.filter((post) => post.category?.slug === "learn").slice(0, 4);
+  const learnGuides = allPosts.filter((post) => post.category?.slug === "learn").slice(0, 8);
 
   const categoryName = new Map(categories.map((category) => [category.slug, category]));
   const sections = SECTION_SLUGS.map((slug) => ({
     slug,
     category: categoryName.get(slug) ?? null,
-    posts: allPosts.filter((post) => post.category?.slug === slug).slice(0, 3),
+    posts: allPosts.filter((post) => post.category?.slug === slug).slice(0, 6),
   })).filter((section) => section.category && section.posts.length > 0);
 
   return (
