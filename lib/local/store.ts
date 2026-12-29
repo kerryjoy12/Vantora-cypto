@@ -5,6 +5,9 @@ import path from "node:path";
 import { seedAuthors, seedCategories, seedPosts, seedVideos } from "@/lib/seed-data";
 import type {
   Author,
+  BloggerImportedPost,
+  BloggerSource,
+  BloggerSyncRun,
   Category,
   LocalUser,
   PostRecord,
@@ -23,6 +26,9 @@ export interface LocalStore {
   users: LocalUser[];
   siteSettings: { ga_measurement_id: string | null };
   postViews: PostView[];
+  bloggerSources: BloggerSource[];
+  bloggerSyncRuns: BloggerSyncRun[];
+  bloggerImportedPosts: BloggerImportedPost[];
 }
 
 const STORE_DIR = path.join(process.cwd(), ".data");
@@ -77,6 +83,9 @@ function makeSeedStore(): LocalStore {
     users: [admin, writer],
     siteSettings: { ga_measurement_id: null },
     postViews: [],
+    bloggerSources: [],
+    bloggerSyncRuns: [],
+    bloggerImportedPosts: [],
   };
 }
 
@@ -87,6 +96,9 @@ export async function readLocalStore(): Promise<LocalStore> {
     const parsed = JSON.parse(raw) as LocalStore;
     if (!parsed.siteSettings) parsed.siteSettings = { ga_measurement_id: null };
     if (!parsed.postViews) parsed.postViews = [];
+    if (!parsed.bloggerSources) parsed.bloggerSources = [];
+    if (!parsed.bloggerSyncRuns) parsed.bloggerSyncRuns = [];
+    if (!parsed.bloggerImportedPosts) parsed.bloggerImportedPosts = [];
     storeCache = parsed;
     return parsed;
   } catch {

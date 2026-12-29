@@ -125,7 +125,7 @@ export default async function HomePage() {
               </Link>
             </div>
             <Suspense fallback={<div className="empty-state">Loading videos…</div>}>
-              <VideoRail videos={videos.slice(0, 13)} compact />
+              <VideoRail videos={videos.slice(0, 11)} compact />
             </Suspense>
           </section>
         </div>

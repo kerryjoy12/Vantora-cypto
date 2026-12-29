@@ -19,7 +19,7 @@ export async function subscribeAction(_prev: NewsletterState, formData: FormData
   try {
     await addSubscriber(validated.data);
     revalidatePath("/admin/subscribers");
-    return { status: "success", message: "You are on the list. Look out for the next VANTORA briefing." };
+    return { status: "success", message: "Successfully subscribed! You are on the list for the next VANTORA briefing." };
   } catch (error) {
     return { status: "error", message: error instanceof Error ? error.message : "Could not subscribe right now." };
   }

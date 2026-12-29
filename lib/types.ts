@@ -135,3 +135,52 @@ export interface CategoryInput {
   slug: string;
   description: string;
 }
+
+// ---------------------------------------------------------------------------
+// Blogger multi-source integration
+// ---------------------------------------------------------------------------
+export type BloggerSourceStatus = "connected" | "error" | "disabled" | "untested";
+
+export interface BloggerSource {
+  id: string;
+  name: string;
+  site_url: string;
+  feed_url: string;
+  enabled: boolean;
+  status: BloggerSourceStatus;
+  last_sync_at: string | null;
+  last_success_at: string | null;
+  last_error: string | null;
+  detected_count: number;
+  imported_count: number;
+  failed_count: number;
+  duplicate_count: number;
+  checkpoint: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BloggerSyncRun {
+  id: string;
+  source_id: string;
+  started_at: string;
+  finished_at: string | null;
+  status: "running" | "success" | "partial" | "failed";
+  detected: number;
+  imported: number;
+  duplicates: number;
+  failed: number;
+  error: string | null;
+  log: string[];
+}
+
+export interface BloggerImportedPost {
+  id: string;
+  source_id: string;
+  blogger_post_id: string;
+  post_id: string;
+  original_url: string | null;
+  imported_at: string;
+  status: "imported" | "duplicate" | "failed";
+  error: string | null;
+}

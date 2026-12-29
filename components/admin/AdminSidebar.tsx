@@ -39,6 +39,7 @@ const ITEMS: NavItem[] = [
   { label: "Team & access", href: "/admin/users", icon: <ShieldCheck size={16} />, adminOnly: true },
   { label: "Settings", href: "/admin/settings", icon: <SettingsIcon size={16} />, adminOnly: true },
   { label: "Migration", href: "/admin/migration", icon: <Database size={16} />, adminOnly: true, match: (path) => path.startsWith("/admin/migration") },
+  { label: "Blogger sources", href: "/admin/blogger", icon: <Database size={16} />, adminOnly: true, match: (path) => path.startsWith("/admin/blogger") },
 ];
 
 function initials(name: string): string {
