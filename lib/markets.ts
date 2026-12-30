@@ -1,6 +1,4 @@
 import "server-only";
-import { promises as fs } from "node:fs";
-import path from "node:path";
 
 /**
  * CoinGecko market data, fetched on the server only.
@@ -118,36 +116,16 @@ function cache(): MarketCache {
   return holder[GLOBAL_KEY]!;
 }
 
-function diskPath(): string {
-  const base = process.env.VERCEL ? "/tmp" : path.join(process.cwd(), ".data");
-  return path.join(base, "vantora-market-cache.json");
-}
-
 async function loadDiskSnapshot(): Promise<void> {
   const c = cache();
   if (c.diskLoaded) return;
   c.diskLoaded = true;
-  if (c.snapshot) return;
-  try {
-    const raw = await fs.readFile(diskPath(), "utf8");
-    const parsed = JSON.parse(raw) as { snapshot?: MarketSnapshot };
-    const snap = parsed.snapshot;
-    if (snap && snap.available && Array.isArray(snap.coins) && snap.coins.length > 0 && snap.fetchedAt) {
-      c.snapshot = snap;
-      c.snapshotAt = Date.parse(snap.fetchedAt) || 0;
-    }
-  } catch {
-    // No disk cache yet. This is normal on a first run.
-  }
+  // Cloudflare Workers have no writable filesystem; rely on in-memory cache only.
 }
 
-async function saveDiskSnapshot(snapshot: MarketSnapshot): Promise<void> {
-  try {
-    await fs.mkdir(path.dirname(diskPath()), { recursive: true });
-    await fs.writeFile(diskPath(), JSON.stringify({ snapshot }), "utf8");
-  } catch {
-    // A read-only filesystem is fine: the in-memory cache still works.
-  }
+async function saveDiskSnapshot(_snapshot: MarketSnapshot): Promise<void> {
+  // No-op on Cloudflare: the in-memory cache still works.
+  void _snapshot;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

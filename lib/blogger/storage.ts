@@ -1,47 +1,43 @@
 import "server-only";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { d1Get, d1Set } from "@/lib/storage/d1";
 
-const DATA_DIR = path.join(process.cwd(), ".data");
-const PREVIEW_PATH = path.join(DATA_DIR, "blogger-preview.json");
-const RESULTS_PATH = path.join(DATA_DIR, "blogger-results.json");
-const IMPORTED_PATH = path.join(DATA_DIR, "blogger-imported.json");
+const MEMORY_KEY = "__vantoraBloggerStorage";
+function memory(): Record<string, unknown> {
+  const g = globalThis as typeof globalThis & { [MEMORY_KEY]?: Record<string, unknown> };
+  if (!g[MEMORY_KEY]) g[MEMORY_KEY] = {};
+  return g[MEMORY_KEY]!;
+}
 
-async function ensureDir() {
-  await mkdir(DATA_DIR, { recursive: true });
+async function getJson<T>(key: string): Promise<T | null> {
+  const fromD1 = await d1Get<T>(`blogger:${key}`);
+  if (fromD1 !== null && fromD1 !== undefined) return fromD1;
+  const mem = memory()[key];
+  return (mem === undefined ? null : (mem as T)) ?? null;
+}
+
+async function setJson(key: string, value: unknown): Promise<void> {
+  memory()[key] = value;
+  await d1Set(`blogger:${key}`, value);
 }
 
 export async function savePreview(data: unknown): Promise<void> {
-  await ensureDir();
-  await writeFile(PREVIEW_PATH, JSON.stringify(data, null, 2), "utf8");
+  await setJson("preview", data);
 }
 
 export async function loadPreview<T = unknown>(): Promise<T | null> {
-  try {
-    const raw = await readFile(PREVIEW_PATH, "utf8");
-    return JSON.parse(raw) as T;
-  } catch {
-    return null;
-  }
+  return (await getJson<T>("preview")) ?? null;
 }
 
 export async function clearPreview(): Promise<void> {
-  await ensureDir();
-  await writeFile(PREVIEW_PATH, "null", "utf8");
+  await setJson("preview", null);
 }
 
 export async function saveResults(data: unknown): Promise<void> {
-  await ensureDir();
-  await writeFile(RESULTS_PATH, JSON.stringify(data, null, 2), "utf8");
+  await setJson("results", data);
 }
 
 export async function loadResults<T = unknown>(): Promise<T | null> {
-  try {
-    const raw = await readFile(RESULTS_PATH, "utf8");
-    return JSON.parse(raw) as T;
-  } catch {
-    return null;
-  }
+  return (await getJson<T>("results")) ?? null;
 }
 
 export interface ImportedMap {
@@ -49,16 +45,10 @@ export interface ImportedMap {
 }
 
 export async function loadImported(): Promise<ImportedMap> {
-  try {
-    const raw = await readFile(IMPORTED_PATH, "utf8");
-    const parsed = JSON.parse(raw);
-    return (parsed && typeof parsed === "object" ? parsed : {}) as ImportedMap;
-  } catch {
-    return {};
-  }
+  const data = await getJson<ImportedMap>("imported");
+  return (data && typeof data === "object" ? data : {}) as ImportedMap;
 }
 
 export async function saveImported(map: ImportedMap): Promise<void> {
-  await ensureDir();
-  await writeFile(IMPORTED_PATH, JSON.stringify(map, null, 2), "utf8");
+  await setJson("imported", map);
 }

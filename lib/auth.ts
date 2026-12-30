@@ -57,7 +57,7 @@ async function getSessionUserImpl(): Promise<SessionUser | null> {
 
   // Development local backend.
   const cookieStore = await cookies();
-  const userId = verifyLocalSessionToken(cookieStore.get(LOCAL_SESSION_COOKIE)?.value);
+  const userId = await verifyLocalSessionToken(cookieStore.get(LOCAL_SESSION_COOKIE)?.value);
   if (!userId) return null;
   const store = await readLocalStore();
   const local = store.users.find((item) => item.id === userId);

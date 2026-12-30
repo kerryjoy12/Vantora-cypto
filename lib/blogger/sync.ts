@@ -15,8 +15,7 @@ import {
   saveImportedPost,
 } from "@/lib/data/blogger";
 import type { Category, Author, PostRecord } from "@/lib/types";
-import fs from "node:fs/promises";
-import path from "node:path";
+import { r2Put } from "@/lib/storage/r2";
 
 interface SyncResult {
   sourceId: string;
@@ -36,15 +35,15 @@ async function downloadCover(url: string, bloggerId: string): Promise<{ localPat
     if (!/^https?:\/\//i.test(url)) return { localPath: null, error: "Not a remote URL" };
     const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
     if (!res.ok) return { localPath: null, error: `HTTP ${res.status}` };
-    const buf = Buffer.from(await res.arrayBuffer());
+    const buf = new Uint8Array(await res.arrayBuffer());
     if (buf.length === 0) return { localPath: null, error: "Empty image" };
     const extMatch = url.match(/\.(jpe?g|png|webp|avif|gif)(\?|$)/i);
     const ext = extMatch ? `.${extMatch[1].toLowerCase().replace("jpeg", "jpg")}` : ".jpg";
     const name = safeFileName(`blogger-${bloggerId.slice(-8)}-cover${ext}`);
-    const dir = path.join(process.cwd(), "public", "uploads");
-    await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(path.join(dir, name), buf);
-    return { localPath: `/uploads/${name}` };
+    const key = await r2Put(name, buf, `image/${ext.replace(".", "")}`);
+    if (key) return { localPath: `/uploads/${name}` };
+    // Cloudflare R2 is not available: keep the remote URL instead of writing to disk.
+    return { localPath: null };
   } catch (e) {
     return { localPath: null, error: e instanceof Error ? e.message : String(e) };
   }

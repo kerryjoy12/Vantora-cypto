@@ -1,7 +1,5 @@
 import "server-only";
-import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { d1Get, d1Set } from "@/lib/storage/d1";
 import { seedAuthors, seedCategories, seedPosts, seedVideos } from "@/lib/seed-data";
 import type {
   Author,
@@ -31,9 +29,6 @@ export interface LocalStore {
   bloggerImportedPosts: BloggerImportedPost[];
 }
 
-const STORE_DIR = path.join(process.cwd(), ".data");
-const STORE_PATH = path.join(STORE_DIR, "vantora-dev.json");
-
 let storeCache: LocalStore | null = null;
 const SESSION_COOKIE = "vantora_dev_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 8;
@@ -41,12 +36,71 @@ const SESSION_TTL_SECONDS = 60 * 60 * 8;
 export const LOCAL_ADMIN = { email: "admin@vantora.local", password: "VantoraAdmin!2026" };
 export const LOCAL_WRITER = { email: "jonah@vantora.local", password: "VantoraWriter!2026" };
 
-function hashPassword(password: string, salt: string): string {
-  return scryptSync(password, Buffer.from(salt, "hex"), 64).toString("hex");
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
-function makeUser(email: string, fullName: string, role: UserRole, approved: boolean, password: string, id: string): LocalUser {
-  const salt = randomBytes(16).toString("hex");
+function hexToBytes(hex: string): Uint8Array {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i += 1) {
+    out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function base64UrlEncodeBytes(bytes: Uint8Array): string {
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function base64UrlEncodeString(value: string): string {
+  return base64UrlEncodeBytes(new TextEncoder().encode(value));
+}
+
+function base64UrlDecodeToString(value: string): string {
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(value.length / 4) * 4, "=");
+  const binary = atob(padded);
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+function timingSafeEqualStrings(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  const aBytes = new TextEncoder().encode(a);
+  const bBytes = new TextEncoder().encode(b);
+  if (aBytes.length !== bBytes.length) return false;
+  let diff = 0;
+  for (let i = 0; i < aBytes.length; i += 1) diff |= aBytes[i] ^ bBytes[i];
+  return diff === 0;
+}
+
+function timingSafeEqualHex(a: string, b: string): boolean {
+  return timingSafeEqualStrings(a, b);
+}
+
+async function hashPassword(password: string, salt: string): Promise<string> {
+  const keyMaterial = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const saltBytes = hexToBytes(salt) as Uint8Array<ArrayBuffer>;
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: saltBytes, iterations: 100000, hash: "SHA-256" },
+    keyMaterial,
+    256,
+  );
+  return bytesToHex(new Uint8Array(bits));
+}
+
+async function makeUser(
+  email: string,
+  fullName: string,
+  role: UserRole,
+  approved: boolean,
+  password: string,
+  id: string,
+): Promise<LocalUser> {
+  const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
   return {
     id,
     email: email.toLowerCase(),
@@ -55,13 +109,13 @@ function makeUser(email: string, fullName: string, role: UserRole, approved: boo
     approved,
     created_at: new Date("2026-12-01T09:00:00.000Z").toISOString(),
     password_salt: salt,
-    password_hash: hashPassword(password, salt),
+    password_hash: await hashPassword(password, salt),
   };
 }
 
-function makeSeedStore(): LocalStore {
-  const admin = makeUser(LOCAL_ADMIN.email, "Avery Stone", "admin", true, LOCAL_ADMIN.password, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1");
-  const writer = makeUser(LOCAL_WRITER.email, "Jonah Reed", "writer", true, LOCAL_WRITER.password, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2");
+async function makeSeedStore(): Promise<LocalStore> {
+  const admin = await makeUser(LOCAL_ADMIN.email, "Avery Stone", "admin", true, LOCAL_ADMIN.password, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1");
+  const writer = await makeUser(LOCAL_WRITER.email, "Jonah Reed", "writer", true, LOCAL_WRITER.password, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2");
 
   const authors = seedAuthors.map((author) => ({
     ...author,
@@ -89,33 +143,35 @@ function makeSeedStore(): LocalStore {
   };
 }
 
+function normalizeStore(parsed: LocalStore): LocalStore {
+  if (!parsed.siteSettings) parsed.siteSettings = { ga_measurement_id: null };
+  if (!parsed.postViews) parsed.postViews = [];
+  if (!parsed.bloggerSources) parsed.bloggerSources = [];
+  if (!parsed.bloggerSyncRuns) parsed.bloggerSyncRuns = [];
+  if (!parsed.bloggerImportedPosts) parsed.bloggerImportedPosts = [];
+  return parsed;
+}
+
 export async function readLocalStore(): Promise<LocalStore> {
   if (storeCache) return storeCache;
-  try {
-    const raw = await readFile(STORE_PATH, "utf8");
-    const parsed = JSON.parse(raw) as LocalStore;
-    if (!parsed.siteSettings) parsed.siteSettings = { ga_measurement_id: null };
-    if (!parsed.postViews) parsed.postViews = [];
-    if (!parsed.bloggerSources) parsed.bloggerSources = [];
-    if (!parsed.bloggerSyncRuns) parsed.bloggerSyncRuns = [];
-    if (!parsed.bloggerImportedPosts) parsed.bloggerImportedPosts = [];
+  const fromD1 = await d1Get<LocalStore>("local_store");
+  if (fromD1) {
+    const parsed = normalizeStore(fromD1);
     storeCache = parsed;
     return parsed;
-  } catch {
-    const seeded = makeSeedStore();
-    await writeLocalStore(seeded);
-    return seeded;
   }
+  const seeded = await makeSeedStore();
+  await writeLocalStore(seeded);
+  return seeded;
 }
 
 export async function writeLocalStore(store: LocalStore): Promise<void> {
-  await mkdir(STORE_DIR, { recursive: true });
-  await writeFile(STORE_PATH, JSON.stringify(store, null, 2), "utf8");
   storeCache = store;
+  await d1Set("local_store", store);
 }
 
 export function newId(): string {
-  return randomUUID();
+  return crypto.randomUUID();
 }
 
 // ---------------------------------------------------------------------------
@@ -125,27 +181,34 @@ function sessionSecret(): string {
   return process.env.LOCAL_AUTH_SECRET || "vantora-local-development-secret-only";
 }
 
-function sign(value: string): string {
-  return createHmac("sha256", sessionSecret()).update(value).digest("base64url");
+async function sign(value: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(sessionSecret()),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
+  return base64UrlEncodeBytes(new Uint8Array(sig));
 }
 
-export function createLocalSessionToken(userId: string): string {
-  const payload = Buffer.from(
+export async function createLocalSessionToken(userId: string): Promise<string> {
+  const payload = base64UrlEncodeString(
     JSON.stringify({ uid: userId, exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS }),
-  ).toString("base64url");
-  return `${payload}.${sign(payload)}`;
+  );
+  const signature = await sign(payload);
+  return `${payload}.${signature}`;
 }
 
-export function verifyLocalSessionToken(token: string | undefined): string | null {
+export async function verifyLocalSessionToken(token: string | undefined): Promise<string | null> {
   if (!token) return null;
   const [payload, signature] = token.split(".");
   if (!payload || !signature) return null;
-  const expected = sign(payload);
-  const a = Buffer.from(signature);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  const expected = await sign(payload);
+  if (!timingSafeEqualStrings(signature, expected)) return null;
   try {
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { uid?: string; exp?: number };
+    const data = JSON.parse(base64UrlDecodeToString(payload)) as { uid?: string; exp?: number };
     if (!data.uid || !data.exp || data.exp < Math.floor(Date.now() / 1000)) return null;
     return data.uid;
   } catch {
@@ -156,13 +219,11 @@ export function verifyLocalSessionToken(token: string | undefined): string | nul
 export const LOCAL_SESSION_COOKIE = SESSION_COOKIE;
 
 export async function verifyLocalPassword(user: LocalUser, password: string): Promise<boolean> {
-  const candidate = hashPassword(password, user.password_salt);
-  const a = Buffer.from(candidate, "hex");
-  const b = Buffer.from(user.password_hash, "hex");
-  return a.length === b.length && timingSafeEqual(a, b);
+  const candidate = await hashPassword(password, user.password_salt);
+  return timingSafeEqualHex(candidate, user.password_hash);
 }
 
 export async function hashLocalPassword(password: string): Promise<{ hash: string; salt: string }> {
-  const salt = randomBytes(16).toString("hex");
-  return { hash: hashPassword(password, salt), salt };
+  const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
+  return { hash: await hashPassword(password, salt), salt };
 }

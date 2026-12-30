@@ -32,7 +32,8 @@ function safeNext(value: FormDataEntryValue | null): string {
 
 async function setLocalCookie(userId: string) {
   const cookieStore = await cookies();
-  cookieStore.set(LOCAL_SESSION_COOKIE, createLocalSessionToken(userId), {
+  const token = await createLocalSessionToken(userId);
+  cookieStore.set(LOCAL_SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: false,

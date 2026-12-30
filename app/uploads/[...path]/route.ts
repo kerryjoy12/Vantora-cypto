@@ -1,7 +1,5 @@
-import { readFile, stat } from "node:fs/promises";
-import path from "node:path";
+import { getR2 } from "@/lib/storage/r2";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -17,11 +15,11 @@ function notFound(): Response {
   return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
-/**
- * Serve images that local mode writes to public/uploads at runtime.
- * The production server only knows files that existed at build time, so new
- * uploads need this route to load.
- */
+function extname(name: string): string {
+  const idx = name.lastIndexOf(".");
+  return idx >= 0 ? name.slice(idx).toLowerCase() : "";
+}
+
 export async function GET(_request: Request, context: { params: Promise<{ path: string[] }> }): Promise<Response> {
   const { path: parts } = await context.params;
   const segments = (parts ?? []).filter(Boolean);
@@ -29,23 +27,40 @@ export async function GET(_request: Request, context: { params: Promise<{ path: 
 
   const name = segments[0];
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) || name.includes("..")) return notFound();
-  const type = CONTENT_TYPES[path.extname(name).toLowerCase()];
+  const type = CONTENT_TYPES[extname(name)];
   if (!type) return notFound();
 
-  const filePath = path.join(process.cwd(), "public", "uploads", name);
-  try {
-    const info = await stat(filePath);
-    if (!info.isFile()) return notFound();
-    const file = await readFile(filePath);
-    return new Response(new Uint8Array(file), {
+  // In-memory fallback for local dev uploads.
+  const g = globalThis as typeof globalThis & { __vantoraUploads?: Map<string, { data: Uint8Array; type: string }> };
+  const mem = g.__vantoraUploads?.get(name);
+  if (mem) {
+    return new Response(new Uint8Array(mem.data), {
       status: 200,
       headers: {
-        "Content-Type": type,
-        "Content-Length": String(info.size),
+        "Content-Type": mem.type ? `image/${mem.type.replace("image/", "")}` : type,
         "Cache-Control": "public, max-age=31536000, immutable",
       },
     });
-  } catch {
-    return notFound();
   }
+
+  const bucket = await getR2();
+  if (bucket) {
+    try {
+      const obj = await bucket.get(name);
+      if (obj) {
+        const data = await obj.arrayBuffer();
+        return new Response(new Uint8Array(data), {
+          status: 200,
+          headers: {
+            "Content-Type": obj.httpMetadata?.contentType || type,
+            "Cache-Control": "public, max-age=31536000, immutable",
+          },
+        });
+      }
+    } catch {
+      // fall through to 404
+    }
+  }
+
+  return notFound();
 }
